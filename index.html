@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Neuralaxy</title>
+<meta name="description" content="一覧を持たず、タグで呼び出すメモアプリ。">
+<meta name="theme-color" content="#07070f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Neuralaxy">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{
+  --bg:#07070f;
+  --panel:rgba(20,19,40,.86);
+  --panel2:rgba(30,28,58,.9);
+  --line:rgba(255,255,255,.09);
+  --text:#ebe8f7;
+  --sub:#9b98ba;
+  --faint:#6b6890;
+  --accent:#bba6ff;
+  --accent2:#82bbff;
+  --warm:#ffd9a8;
+  --danger:#ff8a9a;
+  --safe-t:env(safe-area-inset-top,0px);
+  --safe-b:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text)}
+body{
+  font-family:system-ui,-apple-system,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
+  font-size:16px;line-height:1.6;min-height:100vh;min-height:100dvh;
+  overscroll-behavior-y:none;
+}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+[hidden]{display:none!important}
+
+#sky{position:fixed;inset:0;width:100%;height:100lvh;z-index:0;pointer-events:none;opacity:.85}
+#app{position:relative;z-index:1;max-width:640px;margin:0 auto;min-height:100vh;min-height:100dvh}
+.view{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;padding:calc(var(--safe-t) + 8px) 16px calc(var(--safe-b) + 24px)}
+
+/* ヘッダー */
+.bar{display:flex;align-items:center;justify-content:space-between;min-height:48px;gap:8px}
+.bar .ttl{font-size:15px;color:var(--sub);flex:1;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tbtn{min-width:44px;min-height:44px;padding:0 10px;border-radius:12px;color:var(--accent);font-size:16px;display:inline-flex;align-items:center;justify-content:center;gap:4px}
+.tbtn:active{background:rgba(255,255,255,.06)}
+.tbtn.strong{font-weight:700}
+.tbtn:disabled{color:var(--faint);cursor:default}
+.icon-btn{width:44px;height:44px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:var(--sub)}
+.icon-btn:active{background:rgba(255,255,255,.08)}
+
+/* ホーム */
+.logo{
+  margin:0;font-weight:300;font-size:26px;letter-spacing:.18em;
+  background:linear-gradient(90deg,#f3e6ff,var(--accent) 45%,var(--accent2));
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.home-top{margin-top:14vh;transition:margin .25s}
+.home-top.active{margin-top:8px}
+.stock{font-size:13px;color:var(--faint);margin:2px 0 14px;letter-spacing:.04em}
+.search{position:relative}
+.field{
+  display:flex;flex-wrap:wrap;align-items:center;gap:6px;
+  background:var(--panel);border:1px solid var(--line);border-radius:16px;
+  padding:8px 10px;min-height:52px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+}
+.field:focus-within{border-color:rgba(187,166,255,.5)}
+.field input{flex:1;min-width:120px;border:0;outline:0;background:none;font-size:16px;padding:6px 4px}
+.field input::placeholder{color:var(--faint)}
+.chip{
+  display:inline-flex;align-items:center;gap:4px;max-width:100%;
+  padding:4px 10px;border-radius:999px;font-size:14px;line-height:1.4;
+  background:rgba(187,166,255,.16);color:#e2d8ff;border:1px solid rgba(187,166,255,.28);
+  word-break:break-all;
+}
+.chip .x{opacity:.7;font-size:15px;margin-left:2px}
+button.chip:active{background:rgba(187,166,255,.3)}
+.suggest{
+  list-style:none;margin:6px 0 0;padding:6px;position:absolute;left:0;right:0;z-index:20;
+  background:#1c1a38;border:1px solid rgba(255,255,255,.12);border-radius:14px;
+  box-shadow:0 12px 32px rgba(0,0,0,.5);max-height:50vh;overflow:auto;
+}
+.suggest li button{width:100%;text-align:left;display:flex;justify-content:space-between;gap:12px;padding:11px 12px;border-radius:10px}
+.suggest li button:active,.suggest li button.hl{background:rgba(255,255,255,.07)}
+.suggest .n{color:var(--faint);font-size:13px;flex-shrink:0}
+.suggest .new{color:var(--accent)}
+.hint{color:var(--faint);font-size:14px;text-align:center;margin-top:28px;line-height:1.8}
+.res-head{font-size:13px;color:var(--sub);margin:18px 4px 8px}
+.list{display:flex;flex-direction:column;gap:8px;padding-bottom:96px}
+.item{
+  display:block;width:100%;text-align:left;padding:14px 16px;border-radius:14px;
+  background:var(--panel);border:1px solid var(--line);
+}
+.item:active{background:var(--panel2)}
+.item .t{font-size:16px;font-weight:600;word-break:break-word}
+.item .t.untitled{color:var(--sub);font-weight:400}
+.item .m{display:flex;gap:10px;align-items:baseline;margin-top:4px;font-size:12px;color:var(--faint)}
+.item .m .tg{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.fab{
+  position:fixed;z-index:10;right:max(20px,calc(50vw - 300px));bottom:calc(var(--safe-b) + 24px);
+  width:60px;height:60px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#fff3e3,var(--accent) 45%,#6a55d8);
+  color:#140f2e;font-size:30px;line-height:1;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 6px 24px rgba(150,120,255,.45),0 0 0 1px rgba(255,255,255,.2) inset;
+}
+.fab:active{transform:scale(.95)}
+
+/* 記事 */
+.note{padding:8px 4px 80px}
+.note h2{font-size:22px;line-height:1.4;margin:8px 0 6px;word-break:break-word}
+.note h2.untitled{color:var(--sub);font-weight:400}
+.note .meta{font-size:12px;color:var(--faint)}
+.note .tags{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 18px}
+.note .body{white-space:pre-wrap;word-break:break-word;font-size:16px;line-height:1.85}
+
+/* 編集 */
+.edit{display:flex;flex-direction:column;flex:1;gap:12px;padding-top:4px}
+.e-title{
+  width:100%;border:0;outline:0;background:none;font-size:21px;font-weight:600;padding:8px 4px;
+  border-bottom:1px solid var(--line);
+}
+.e-title::placeholder{color:var(--faint);font-weight:400}
+.need{font-size:12px;color:var(--danger);margin:-4px 4px 0}
+.e-body{
+  flex:1;width:100%;min-height:45vh;resize:none;border:1px solid var(--line);border-radius:14px;
+  background:var(--panel);padding:14px;outline:0;font-size:16px;line-height:1.8;
+}
+.e-body:focus{border-color:rgba(187,166,255,.4)}
+.e-body::placeholder{color:var(--faint)}
+.del{align-self:center;color:var(--danger);font-size:14px;padding:12px 20px;margin-top:8px}
+
+/* 設定 */
+.sec-title{font-size:13px;color:var(--sub);margin:16px 4px 8px}
+.tag-rows{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.tag-row{display:flex;align-items:center;border-top:1px solid var(--line)}
+.tag-row:first-child{border-top:0}
+.tag-row .go{flex:1;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 14px;text-align:left;min-width:0}
+.tag-row .go:active{background:rgba(255,255,255,.05)}
+.tag-row .nm{word-break:break-all}
+.tag-row .n{color:var(--faint);font-size:13px;flex-shrink:0}
+.tag-row .ed{color:var(--accent);font-size:14px;padding:13px 14px;border-left:1px solid var(--line)}
+.note-small{font-size:12px;color:var(--faint);margin:20px 4px 0;line-height:1.8}
+
+/* ダイアログ */
+.modal{position:fixed;inset:0;z-index:50;background:rgba(3,3,10,.6);display:flex;align-items:center;justify-content:center;padding:24px;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.dlg{width:100%;max-width:340px;background:#17162f;border:1px solid var(--line);border-radius:18px;padding:20px 18px 14px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.dlg h3{margin:0 0 8px;font-size:17px}
+.dlg p{margin:0 0 14px;color:var(--sub);font-size:14px;white-space:pre-wrap;line-height:1.7}
+.dlg input{width:100%;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.05);outline:0;margin-bottom:14px}
+.dlg input:focus{border-color:rgba(187,166,255,.5)}
+.dlg .btns{display:flex;gap:8px;justify-content:flex-end}
+.dlg .btns button{padding:10px 16px;border-radius:10px;font-size:15px}
+.dlg .cancel{color:var(--sub)}
+.dlg .ok{background:rgba(187,166,255,.2);color:#e8deff;font-weight:600}
+.dlg .ok.danger{background:rgba(255,138,154,.18);color:var(--danger)}
+</style>
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+
+<div id="app">
+  <!-- ホーム -->
+  <section class="view" id="v-home">
+    <div class="bar">
+      <span></span>
+      <button class="icon-btn" id="btn-settings" aria-label="設定">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+    </div>
+    <div class="home-top" id="home-top">
+      <h1 class="logo">Neuralaxy</h1>
+      <div class="stock" id="stock"></div>
+      <div class="search">
+        <div class="field" id="s-field">
+          <span id="s-chips" style="display:contents"></span>
+          <input id="s-input" type="text" placeholder="タグで呼び出す" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+        </div>
+        <ul class="suggest" id="s-suggest" hidden></ul>
+      </div>
+    </div>
+    <div id="results"></div>
+    <button class="fab" id="btn-new" aria-label="新しい記事">＋</button>
+  </section>
+
+  <!-- 記事 -->
+  <section class="view" id="v-note" hidden>
+    <div class="bar">
+      <button class="tbtn" data-back>‹ 戻る</button>
+      <button class="tbtn" id="btn-edit">編集</button>
+    </div>
+    <article class="note">
+      <h2 id="n-title"></h2>
+      <div class="meta" id="n-meta"></div>
+      <div class="tags" id="n-tags"></div>
+      <div class="body" id="n-body"></div>
+    </article>
+  </section>
+
+  <!-- 編集 -->
+  <section class="view" id="v-edit" hidden>
+    <div class="bar">
+      <button class="tbtn" id="e-cancel">キャンセル</button>
+      <span class="ttl" id="e-heading">新しい記事</span>
+      <button class="tbtn strong" id="e-save" disabled>保存</button>
+    </div>
+    <div class="edit">
+      <input class="e-title" id="e-title" type="text" placeholder="タイトル" autocomplete="off" enterkeyhint="next">
+      <div class="search">
+        <div class="field" id="e-field">
+          <span id="e-chips" style="display:contents"></span>
+          <input id="e-tag" type="text" placeholder="タグを追加" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
+        </div>
+        <ul class="suggest" id="e-suggest" hidden></ul>
+      </div>
+      <div class="need" id="e-need">タグを1つ以上付けると保存できます</div>
+      <textarea class="e-body" id="e-body" placeholder="本文"></textarea>
+      <button class="del" id="e-delete" hidden>この記事を削除</button>
+    </div>
+  </section>
+
+  <!-- 設定 -->
+  <section class="view" id="v-settings" hidden>
+    <div class="bar">
+      <button class="tbtn" data-back>‹ 戻る</button>
+      <span class="ttl">設定</span>
+      <span style="width:44px"></span>
+    </div>
+    <div class="sec-title" id="t-count">タグ一覧</div>
+    <div class="tag-rows" id="t-rows"></div>
+    <p class="note-small">タグをタップすると、そのタグで呼び出します。<br>「編集」で名前を変えられます。既存のタグと同じ名前にすると、そのタグに統合されます。<br>データはこの端末のブラウザの中に保存されます。</p>
+  </section>
+</div>
+
+<div class="modal" id="modal" hidden>
+  <div class="dlg" role="dialog" aria-modal="true">
+    <h3 id="d-title"></h3>
+    <p id="d-msg"></p>
+    <input id="d-input" type="text" autocomplete="off" hidden>
+    <div class="btns">
+      <button class="cancel" id="d-cancel">キャンセル</button>
+      <button class="ok" id="d-ok">OK</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+const KEY = 'caprame-neuralaxy';
+const $ = s => document.querySelector(s);
+
+/* ---------- データ ---------- */
+let db = { v: 1, notes: [] };
+try {
+  const raw = localStorage.getItem(KEY);
+  if (raw) { const d = JSON.parse(raw); if (d && Array.isArray(d.notes)) db = d; }
+} catch (e) {}
+
+function persist() {
+  try { localStorage.setItem(KEY, JSON.stringify(db)); return true; }
+  catch (e) { dialog({ title: '保存できませんでした', msg: 'ブラウザの保存容量が足りない可能性があります。', ok: '閉じる', noCancel: true }); return false; }
+}
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const getNote = id => db.notes.find(n => n.id === id);
+
+// タグの表記をそろえる(全角英数→半角、空白の整理)
+const norm = s => (s || '').normalize('NFKC').replace(/\s+/g, ' ').trim();
+// 比較用(大文字小文字・カタカナひらがなを区別しない)
+const tkey = s => norm(s).toLowerCase().replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
+const hasTag = (n, k) => n.tags.some(t => tkey(t) === k);
+
+function stats(notes = db.notes) {
+  const m = new Map();
+  for (const n of notes) for (const t of n.tags) {
+    const k = tkey(t);
+    if (!m.has(k)) m.set(k, { name: t, count: 0 });
+    m.get(k).count++;
+  }
+  return m;
+}
+function existingName(name) {
+  const s = stats().get(tkey(name));
+  return s ? s.name : null;
+}
+function rank(map, q, limit = 8) {
+  const k = tkey(q);
+  if (!k) return [];
+  return [...map.entries()]
+    .filter(([key]) => key.includes(k))
+    .sort((a, b) => (b[0].startsWith(k) - a[0].startsWith(k)) || (b[1].count - a[1].count) || a[1].name.localeCompare(b[1].name, 'ja'))
+    .slice(0, limit)
+    .map(([, v]) => v);
+}
+
+const pad = n => String(n).padStart(2, '0');
+const fmtDate = t => { const d = new Date(t); return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())}`; };
+const fmtTime = t => { const d = new Date(t); return `${fmtDate(t)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+
+function el(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v);
+  }
+  for (const c of kids) if (c != null) e.append(c);
+  return e;
+}
+
+/* ---------- ダイアログ ---------- */
+let dlgResolve = null;
+function dialog({ title = '', msg = '', input = null, ok = 'OK', cancel = 'キャンセル', danger = false, noCancel = false }) {
+  $('#d-title').textContent = title; $('#d-title').hidden = !title;
+  $('#d-msg').textContent = msg; $('#d-msg').hidden = !msg;
+  const inp = $('#d-input');
+  inp.hidden = input === null; inp.value = input ?? '';
+  $('#d-ok').textContent = ok; $('#d-ok').classList.toggle('danger', danger);
+  $('#d-cancel').textContent = cancel; $('#d-cancel').hidden = noCancel;
+  $('#modal').hidden = false;
+  if (input !== null) setTimeout(() => { inp.focus(); inp.select(); }, 30);
+  return new Promise(res => { dlgResolve = res; });
+}
+function closeDialog(v) { $('#modal').hidden = true; const r = dlgResolve; dlgResolve = null; if (r) r(v); }
+$('#d-ok').addEventListener('click', () => closeDialog($('#d-input').hidden ? true : $('#d-input').value));
+$('#d-cancel').addEventListener('click', () => closeDialog(false));
+$('#d-input').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('#d-ok').click(); } });
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal' && !$('#d-cancel').hidden) closeDialog(false); });
+
+/* ---------- 画面遷移 ---------- */
+let cur = { v: 'home' };
+let skipGuard = false;
+
+function show(v) {
+  document.querySelectorAll('.view').forEach(s => { s.hidden = s.id !== 'v-' + v; });
+  window.scrollTo(0, 0);
+}
+function go(state, replace = false) {
+  history[replace ? 'replaceState' : 'pushState'](state, '');
+  render(state);
+}
+function render(st) {
+  cur = st;
+  hideSuggest();
+  if (st.v === 'note') {
+    if (!getNote(st.id)) return go({ v: 'home' }, true);
+    renderNote(st.id);
+  } else if (st.v === 'edit') {
+    if (st.id && !getNote(st.id)) return go({ v: 'home' }, true);
+    renderEdit(st.id || null);
+  } else if (st.v === 'settings') {
+    renderSettings();
+  } else {
+    renderHome();
+  }
+  show(cur.v);
+}
+window.addEventListener('popstate', async e => {
+  const st = e.state || { v: 'home' };
+  if (cur.v === 'edit' && !skipGuard && isDirty()) {
+    const leaving = cur;
+    history.pushState(leaving, '');
+    if (await askDiscard()) { skipGuard = true; history.back(); }
+    return;
+  }
+  skipGuard = false;
+  render(st);
+});
+document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => history.back()));
+
+function hideSuggest() { $('#s-suggest').hidden = true; $('#e-suggest').hidden = true; }
+
+/* ---------- ホーム ---------- */
+let sel = []; // 選択中のタグ名
+
+function matched() {
+  const keys = sel.map(tkey);
+  return db.notes.filter(n => keys.every(k => hasTag(n, k)));
+}
+function renderHome() {
+  $('#stock').textContent = db.notes.length ? `${db.notes.length} 件の記事` : '';
+  $('#home-top').classList.toggle('active', sel.length > 0);
+  const chips = $('#s-chips'); chips.replaceChildren();
+  sel.forEach((name, i) => chips.append(
+    el('button', { class: 'chip', 'aria-label': `${name} を外す`, onclick: () => { sel.splice(i, 1); renderHome(); } },
+      name, el('span', { class: 'x', text: '×' }))
+  ));
+  $('#s-input').placeholder = sel.length ? 'さらに絞る' : 'タグで呼び出す';
+
+  const box = $('#results'); box.replaceChildren();
+  if (!sel.length) {
+    box.append(el('p', { class: 'hint', text: db.notes.length ? 'タグを入力すると、記事が呼び出されます' : '右下の＋から、最初の記事を作りましょう' }));
+    return;
+  }
+  const list = matched().sort((a, b) => b.created - a.created);
+  box.append(el('div', { class: 'res-head', text: `${list.length} 件` }));
+  const wrap = el('div', { class: 'list' });
+  for (const n of list) {
+    wrap.append(el('button', { class: 'item', onclick: () => go({ v: 'note', id: n.id }) },
+      el('div', { class: 't' + (n.title ? '' : ' untitled'), text: n.title || '無題' }),
+      el('div', { class: 'm' }, el('span', { text: fmtDate(n.created) }), el('span', { class: 'tg', text: n.tags.join('・') }))
+    ));
+  }
+  box.append(wrap);
+}
+
+// 選択中のタグと一緒に付いているタグだけを候補にする
+function homeCandidates() {
+  const m = stats(matched());
+  sel.forEach(s => m.delete(tkey(s)));
+  return m;
+}
+const sInput = $('#s-input');
+let sHl = 0, sItems = [];
+function updateHomeSuggest() {
+  const q = sInput.value;
+  sItems = rank(homeCandidates(), q);
+  const ul = $('#s-suggest'); ul.replaceChildren();
+  if (!norm(q)) { ul.hidden = true; return; }
+  if (!sItems.length) {
+    ul.append(el('li', {}, el('button', { disabled: '' }, el('span', { class: 'n', text: sel.length ? '一緒に付いているタグに該当なし' : '該当するタグはありません' }))));
+  }
+  sItems.forEach((t, i) => ul.append(el('li', {},
+    el('button', { class: i === sHl ? 'hl' : '', onclick: () => pickHome(t.name) },
+      el('span', { text: t.name }), el('span', { class: 'n', text: `${t.count}` }))
+  )));
+  ul.hidden = false;
+}
+function pickHome(name) {
+  sel.push(name); sInput.value = ''; sHl = 0;
+  $('#s-suggest').hidden = true;
+  renderHome();
+  sInput.focus();
+}
+sInput.addEventListener('input', () => { sHl = 0; updateHomeSuggest(); });
+sInput.addEventListener('focus', updateHomeSuggest);
+sInput.addEventListener('blur', () => setTimeout(() => { $('#s-suggest').hidden = true; }, 120));
+sInput.addEventListener('keydown', e => {
+  if (e.isComposing) return;
+  if (e.key === 'Enter') { e.preventDefault(); if (sItems[sHl]) pickHome(sItems[sHl].name); }
+  else if (e.key === 'ArrowDown') { e.preventDefault(); sHl = Math.min(sHl + 1, sItems.length - 1); updateHomeSuggest(); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); sHl = Math.max(sHl - 1, 0); updateHomeSuggest(); }
+  else if (e.key === 'Backspace' && !sInput.value && sel.length) { sel.pop(); renderHome(); }
+});
+// 候補をタップしても入力欄のフォーカスが外れないように
+['#s-suggest', '#e-suggest'].forEach(s => $(s).addEventListener('pointerdown', e => e.preventDefault()));
+$('#s-field').addEventListener('click', e => { if (e.target.id === 's-field') sInput.focus(); });
+
+$('#btn-new').addEventListener('click', () => go({ v: 'edit' }));
+$('#btn-settings').addEventListener('click', () => go({ v: 'settings' }));
+
+/* ---------- 記事 ---------- */
+function renderNote(id) {
+  const n = getNote(id);
+  const h = $('#n-title');
+  h.textContent = n.title || '無題';
+  h.className = n.title ? '' : 'untitled';
+  $('#n-meta').textContent = n.updated && n.updated !== n.created
+    ? `${fmtTime(n.created)} 作成 ・ ${fmtTime(n.updated)} 更新`
+    : `${fmtTime(n.created)} 作成`;
+  const tags = $('#n-tags'); tags.replaceChildren();
+  n.tags.forEach(t => tags.append(el('button', { class: 'chip', onclick: () => { sel = [t]; go({ v: 'home' }); } }, t)));
+  $('#n-body').textContent = n.body || '';
+}
+$('#btn-edit').addEventListener('click', () => go({ v: 'edit', id: cur.id }));
+
+/* ---------- 編集 ---------- */
+let eId = null, eTags = [], eBase = '';
+const eTitle = $('#e-title'), eBody = $('#e-body'), eTag = $('#e-tag');
+const snapshot = () => JSON.stringify([eTitle.value, eBody.value, eTags, norm(eTag.value)]);
+const isDirty = () => cur.v === 'edit' && snapshot() !== eBase;
+const askDiscard = () => dialog({ msg: '保存していない変更があります。破棄しますか?', ok: '破棄', danger: true });
+
+function renderEdit(id) {
+  eId = id;
+  const n = id ? getNote(id) : null;
+  eTitle.value = n ? n.title : '';
+  eBody.value = n ? n.body : '';
+  eTags = n ? [...n.tags] : [];
+  eTag.value = '';
+  $('#e-heading').textContent = n ? '記事を編集' : '新しい記事';
+  $('#e-delete').hidden = !n;
+  eBase = snapshot();
+  renderEChips();
+  if (!n) setTimeout(() => eTitle.focus(), 60);
+}
+function renderEChips() {
+  const box = $('#e-chips'); box.replaceChildren();
+  eTags.forEach((t, i) => box.append(
+    el('button', { class: 'chip', 'aria-label': `${t} を外す`, onclick: () => { eTags.splice(i, 1); renderEChips(); } },
+      t, el('span', { class: 'x', text: '×' }))
+  ));
+  updateSave();
+}
+function updateSave() {
+  const pending = norm(eTag.value);
+  const hasTags = eTags.length > 0 || !!pending;
+  const hasText = !!(eTitle.value.trim() || eBody.value.trim());
+  $('#e-save').disabled = !(hasTags && hasText);
+  $('#e-need').hidden = hasTags;
+}
+function addETag(raw) {
+  const n = norm(raw);
+  if (!n) return;
+  const name = existingName(n) || n;
+  if (!eTags.some(t => tkey(t) === tkey(name))) eTags.push(name);
+  eTag.value = ''; eHl = 0;
+  $('#e-suggest').hidden = true;
+  renderEChips();
+}
+let eHl = 0, eItems = [];
+function updateEditSuggest() {
+  const q = norm(eTag.value);
+  const ul = $('#e-suggest'); ul.replaceChildren();
+  updateSave();
+  if (!q) { ul.hidden = true; eItems = []; return; }
+  const m = stats();
+  eTags.forEach(t => m.delete(tkey(t)));
+  const list = rank(m, q).map(t => ({ name: t.name, count: t.count }));
+  const exact = m.has(tkey(q)) || eTags.some(t => tkey(t) === tkey(q));
+  if (!exact) list.push({ name: q, isNew: true });
+  eItems = list;
+  if (!list.length) { ul.hidden = true; return; }
+  list.forEach((t, i) => ul.append(el('li', {},
+    el('button', { class: i === eHl ? 'hl' : '', onclick: () => addETag(t.name) },
+      t.isNew ? el('span', { class: 'new', text: `「${t.name}」を新しいタグとして追加` }) : el('span', { text: t.name }),
+      t.isNew ? null : el('span', { class: 'n', text: `${t.count}` }))
+  )));
+  ul.hidden = false;
+}
+eTag.addEventListener('input', () => { eHl = 0; updateEditSuggest(); });
+eTag.addEventListener('focus', updateEditSuggest);
+eTag.addEventListener('blur', () => setTimeout(() => { $('#e-suggest').hidden = true; }, 120));
+eTag.addEventListener('keydown', e => {
+  if (e.isComposing) return;
+  if (e.key === 'Enter') { e.preventDefault(); if (eItems[eHl]) addETag(eItems[eHl].name); else addETag(eTag.value); }
+  else if (e.key === 'ArrowDown') { e.preventDefault(); eHl = Math.min(eHl + 1, eItems.length - 1); updateEditSuggest(); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); eHl = Math.max(eHl - 1, 0); updateEditSuggest(); }
+  else if (e.key === 'Backspace' && !eTag.value && eTags.length) { eTags.pop(); renderEChips(); }
+});
+$('#e-field').addEventListener('click', e => { if (e.target.id === 'e-field') eTag.focus(); });
+eTitle.addEventListener('input', updateSave);
+eBody.addEventListener('input', updateSave);
+eTitle.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); (eTags.length ? eBody : eTag).focus(); } });
+
+$('#e-cancel').addEventListener('click', async () => {
+  if (isDirty() && !(await askDiscard())) return;
+  skipGuard = true;
+  history.back();
+});
+$('#e-save').addEventListener('click', () => {
+  if (norm(eTag.value)) addETag(eTag.value);
+  if (!eTags.length) return;
+  const title = eTitle.value.trim(), body = eBody.value.replace(/\s+$/, '');
+  if (!title && !body.trim()) return;
+  const now = Date.now();
+  if (eId) {
+    const n = getNote(eId);
+    Object.assign(n, { title, body, tags: [...eTags], updated: now });
+    if (!persist()) return;
+    eBase = snapshot();
+    skipGuard = true;
+    history.back();
+  } else {
+    const n = { id: uid(), title, body, tags: [...eTags], created: now, updated: now };
+    db.notes.unshift(n);
+    if (!persist()) { db.notes.shift(); return; }
+    eBase = snapshot();
+    go({ v: 'note', id: n.id }, true);
+  }
+});
+$('#e-delete').addEventListener('click', async () => {
+  const n = getNote(eId); if (!n) return;
+  const ok = await dialog({ title: '記事を削除', msg: `「${n.title || '無題'}」を削除します。元に戻せません。`, ok: '削除', danger: true });
+  if (!ok) return;
+  db.notes = db.notes.filter(x => x.id !== eId);
+  persist();
+  eBase = snapshot();
+  go({ v: 'home' }, true);
+});
+
+/* ---------- 設定 ---------- */
+function renderSettings() {
+  const all = [...stats().values()].sort((a, b) => (b.count - a.count) || a.name.localeCompare(b.name, 'ja'));
+  $('#t-count').textContent = `タグ一覧(${all.length})`;
+  const box = $('#t-rows'); box.replaceChildren();
+  box.hidden = !all.length;
+  for (const t of all) {
+    box.append(el('div', { class: 'tag-row' },
+      el('button', { class: 'go', onclick: () => { sel = [t.name]; history.back(); } },
+        el('span', { class: 'nm', text: t.name }), el('span', { class: 'n', text: `${t.count} 件` })),
+      el('button', { class: 'ed', onclick: () => editTag(t.name) }, '編集')
+    ));
+  }
+}
+async function editTag(name) {
+  const v = await dialog({ title: 'タグを編集', msg: '既存のタグと同じ名前にすると、そのタグに統合されます。', input: name, ok: '変更' });
+  if (v === false) return;
+  const nn = norm(v);
+  if (!nn || nn === name) return;
+  const oldK = tkey(name), newK = tkey(nn);
+  const st = stats();
+  const target = newK !== oldK ? st.get(newK) : null;
+  if (target) {
+    const c = st.get(oldK).count;
+    const ok = await dialog({ title: 'タグを統合', msg: `「${name}」を「${target.name}」に統合します。\n${c} 件の記事のタグが付け替わります。`, ok: '統合' });
+    if (!ok) return;
+    applyTag(oldK, target.name);
+  } else {
+    applyTag(oldK, nn);
+  }
+}
+function applyTag(oldK, newName) {
+  const newK = tkey(newName);
+  for (const n of db.notes) {
+    if (!hasTag(n, oldK)) continue;
+    const seen = new Set(), out = [];
+    for (const t of n.tags) {
+      const k = tkey(t);
+      const name = (k === oldK || k === newK) ? newName : t;
+      const kk = tkey(name);
+      if (!seen.has(kk)) { seen.add(kk); out.push(name); }
+    }
+    n.tags = out;
+  }
+  persist();
+  const seen = new Set();
+  sel = sel.map(s => (tkey(s) === oldK || tkey(s) === newK) ? newName : s).filter(s => !seen.has(tkey(s)) && seen.add(tkey(s)));
+  renderSettings();
+}
+
+/* ---------- 背景(脳細胞と銀河) ---------- */
+function rng(seed) {
+  return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+let skyW = 0;
+function drawSky() {
+  const c = $('#sky');
+  const w = c.clientWidth, h = c.clientHeight;
+  if (!w || !h || w === skyW) return;
+  skyW = w;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+  const g = c.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  const R = rng(20261212);
+  const cols = ['187,166,255', '130,187,255', '255,217,168', '226,200,255'];
+
+  // 星
+  const stars = Math.round(w * h / 1600);
+  for (let i = 0; i < stars; i++) {
+    const r = R() < .92 ? .3 + R() * .7 : 1 + R() * .8;
+    g.fillStyle = `rgba(${R() < .7 ? '255,255,255' : cols[(R() * 2) | 0]},${.15 + R() * .55})`;
+    g.beginPath(); g.arc(R() * w, R() * h, r, 0, 6.283); g.fill();
+  }
+
+  // 細胞体(銀河の核)
+  const nuclei = [];
+  const count = Math.max(5, Math.round(w * h / 90000));
+  for (let i = 0; i < count; i++) nuclei.push({ x: R() * w, y: R() * h, s: .6 + R() * .8, c: cols[(R() * cols.length) | 0] });
+
+  // 軸索(核どうしを結ぶ長い線)
+  g.lineCap = 'round';
+  for (let i = 0; i < nuclei.length; i++) {
+    const a = nuclei[i];
+    const near = nuclei.filter(b => b !== a).sort((p, q) => Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(q.x - a.x, q.y - a.y)).slice(0, 2);
+    for (const b of near) {
+      if (R() < .4) continue;
+      const mx = (a.x + b.x) / 2 + (R() - .5) * 120, my = (a.y + b.y) / 2 + (R() - .5) * 120;
+      g.strokeStyle = `rgba(${a.c},.07)`; g.lineWidth = .8;
+      g.beginPath(); g.moveTo(a.x, a.y); g.quadraticCurveTo(mx, my, b.x, b.y); g.stroke();
+    }
+  }
+
+  // 樹状突起(枝分かれする腕)
+  function branch(x, y, ang, len, lw, depth, c) {
+    const bend = (R() - .5) * 1.1;
+    const ex = x + Math.cos(ang + bend) * len, ey = y + Math.sin(ang + bend) * len;
+    const cx = x + Math.cos(ang) * len * .55, cy = y + Math.sin(ang) * len * .55;
+    g.strokeStyle = `rgba(${c},${.1 + depth * .06})`; g.lineWidth = lw;
+    g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(cx, cy, ex, ey); g.stroke();
+    g.fillStyle = `rgba(255,255,255,${.2 + depth * .1})`;
+    g.beginPath(); g.arc(ex, ey, lw * .9 + .3, 0, 6.283); g.fill();
+    if (depth > 0) {
+      const na = ang + bend;
+      const kids = 1 + (R() < .65 ? 1 : 0);
+      for (let k = 0; k < kids; k++) branch(ex, ey, na + (R() - .5) * 1.3, len * (.5 + R() * .25), lw * .62, depth - 1, c);
+    }
+  }
+  for (const n of nuclei) {
+    const glow = g.createRadialGradient(n.x, n.y, 0, n.x, n.y, 70 * n.s);
+    glow.addColorStop(0, `rgba(${n.c},.28)`); glow.addColorStop(1, `rgba(${n.c},0)`);
+    g.fillStyle = glow; g.beginPath(); g.arc(n.x, n.y, 70 * n.s, 0, 6.283); g.fill();
+    const arms = 4 + ((R() * 4) | 0), rot = R() * 6.283;
+    for (let k = 0; k < arms; k++) branch(n.x, n.y, rot + k * 6.283 / arms + (R() - .5) * .5, (30 + R() * 40) * n.s, 1.6 * n.s, 2, n.c);
+    g.fillStyle = 'rgba(255,246,232,.85)';
+    g.beginPath(); g.arc(n.x, n.y, 2.4 * n.s, 0, 6.283); g.fill();
+  }
+}
+let skyTimer;
+window.addEventListener('resize', () => { clearTimeout(skyTimer); skyTimer = setTimeout(drawSky, 200); });
+
+/* ---------- 起動 ---------- */
+history.replaceState({ v: 'home' }, '');
+render({ v: 'home' });
+drawSky();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script>
+</body>
+</html>
